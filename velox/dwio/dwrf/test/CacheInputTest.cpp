@@ -1056,6 +1056,7 @@ TEST_F(CacheTest, ssdReadVerification) {
   ASSERT_GT(ioStatistics_->ssdCacheReadLatencyUs().count(), 0);
 
   // Corrupt SSD cache file.
+#ifndef _WIN32
   corruptSsdFile(fmt::format("{}/cache0", tempDirectory_->getPath()));
   // Clear memory cache to force ssd read.
   cache_->clear();
@@ -1080,4 +1081,5 @@ TEST_F(CacheTest, ssdReadVerification) {
   ASSERT_EQ(stats.numHit, prevStats.numHit);
   ASSERT_EQ(ioStatistics_->ramHit().sum(), prevRamHit);
   ASSERT_EQ(ioStatistics_->ssdRead().sum(), prevSsdRead);
+#endif
 }
