@@ -16,7 +16,9 @@
 
 #include <folly/init/Init.h>
 #include <glog/logging.h>
+#ifndef _WIN32
 #include <sys/wait.h>
+#endif
 #include <ucp/api/ucp.h> // @manual=fbsource//third-party/ucx:ucp
 #include <chrono>
 

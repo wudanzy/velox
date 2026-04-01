@@ -55,7 +55,37 @@ set(BUILD_SHARED_LIBS ${VELOX_BUILD_SHARED})
 # Enable INT128 support
 set(FOLLY_HAVE_INT128_T ON)
 
+if(WIN32)
+  # Folly needs these Windows libraries (normally added by FollyCompilerMSVC.cmake)
+  list(APPEND FOLLY_LINK_LIBRARIES Iphlpapi.lib Ws2_32.lib)
+
+  # Key defines for Windows
+  add_definitions(-DNOMINMAX -DWIN32_LEAN_AND_MEAN)
+
+  # Disable features not available on Windows
+  set(FOLLY_HAVE_LINUX_VDSO OFF CACHE BOOL "" FORCE)
+  set(FOLLY_HAVE_ACCEPT4 OFF CACHE BOOL "" FORCE)
+  set(FOLLY_HAVE_GETRANDOM OFF CACHE BOOL "" FORCE)
+  set(FOLLY_HAVE_PIPE2 OFF CACHE BOOL "" FORCE)
+  set(FOLLY_HAVE_IFUNC OFF CACHE BOOL "" FORCE)
+  set(FOLLY_HAVE_WEAK_SYMBOLS OFF CACHE BOOL "" FORCE)
+  set(FOLLY_HAVE_PTHREAD OFF CACHE BOOL "" FORCE)
+  set(FOLLY_HAVE_PTHREAD_ATFORK OFF CACHE BOOL "" FORCE)
+
+  # INT128 is not available with MSVC runtime
+  set(FOLLY_HAVE_INT128_T OFF CACHE BOOL "" FORCE)
+
+  # Avoid _GNU_SOURCE on Windows (FollyCompilerUnix.cmake and FollyConfigChecks.cmake set it)
+  # We'll remove it after FetchContent_MakeAvailable
+endif()
+
 FetchContent_MakeAvailable(folly)
+
+if(WIN32)
+  # Link Windows libraries to the folly target
+  target_link_libraries(folly PUBLIC Iphlpapi Ws2_32)
+  target_compile_definitions(folly PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
 
 # Folly::folly is not valid for FC but we want to match FindFolly
 add_library(Folly::folly ALIAS folly)

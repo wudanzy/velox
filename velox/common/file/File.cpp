@@ -19,7 +19,6 @@
 
 #include <fmt/format.h>
 #include <glog/logging.h>
-#include <cstdarg>
 #include <memory>
 #include <stdexcept>
 
@@ -39,132 +38,18 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
-#include <io.h>
-#include <fcntl.h>
 
-// Windows pread: ReadFile with OVERLAPPED for positional read.
-inline ssize_t pread(int fd, void* buf, size_t count, off_t offset) {
-  HANDLE h = reinterpret_cast<HANDLE>(_get_osfhandle(fd));
-  if (h == INVALID_HANDLE_VALUE) {
-    errno = EBADF;
-    return -1;
-  }
-  OVERLAPPED ov = {};
-  ov.Offset = static_cast<DWORD>(offset & 0xFFFFFFFF);
-  ov.OffsetHigh = static_cast<DWORD>((offset >> 32) & 0xFFFFFFFF);
-  DWORD bytesRead = 0;
-  if (!ReadFile(h, buf, static_cast<DWORD>(count), &bytesRead, &ov)) {
-    errno = EIO;
-    return -1;
-  }
-  return static_cast<ssize_t>(bytesRead);
-}
-
-// Windows pwritev: sequential WriteFile calls with OVERLAPPED.
-inline ssize_t pwritev(int fd, const iovec* iov, int iovcnt, off_t offset) {
-  HANDLE h = reinterpret_cast<HANDLE>(_get_osfhandle(fd));
-  if (h == INVALID_HANDLE_VALUE) {
-    errno = EBADF;
-    return -1;
-  }
-  ssize_t totalWritten = 0;
-  for (int i = 0; i < iovcnt; ++i) {
-    OVERLAPPED ov = {};
-    int64_t pos = offset + totalWritten;
-    ov.Offset = static_cast<DWORD>(pos & 0xFFFFFFFF);
-    ov.OffsetHigh = static_cast<DWORD>((pos >> 32) & 0xFFFFFFFF);
-    DWORD written = 0;
-    if (!WriteFile(
-            h,
-            iov[i].iov_base,
-            static_cast<DWORD>(iov[i].iov_len),
-            &written,
-            &ov)) {
-      errno = EIO;
-      return -1;
-    }
-    totalWritten += written;
-  }
-  return totalWritten;
-}
+// Use Folly's portability layer for POSIX file operations on Windows.
+// folly/portability/Unistd.h: pread, pwrite, fsync, ftruncate, close, etc.
+// folly/portability/Fcntl.h: open, O_* flags, fcntl
+// folly/portability/SysUio.h: readv, writev, preadv, pwritev, iovec
+#include <folly/portability/Fcntl.h>
+#include <folly/portability/Unistd.h>
 
 // IOV_MAX not defined on Windows; use a reasonable limit.
 #ifndef IOV_MAX
 #define IOV_MAX 1024
 #endif
-
-// Windows ftruncate equivalent.
-inline int ftruncate(int fd, off_t length) {
-  return _chsize_s(fd, length);
-}
-
-// Windows fsync equivalent.
-inline int fsync(int fd) {
-  return _commit(fd);
-}
-
-// POSIX-compatible aliases for Windows CRT functions.
-inline int open(const char* path, int flags, ...) {
-  int mode = 0;
-  if (flags & _O_CREAT) {
-    va_list ap;
-    va_start(ap, flags);
-    mode = va_arg(ap, int);
-    va_end(ap);
-  }
-  // Always open in binary mode on Windows.
-  flags |= _O_BINARY;
-  int fd = -1;
-  _sopen_s(&fd, path, flags, _SH_DENYNO, mode);
-  return fd;
-}
-
-inline off_t lseek(int fd, off_t offset, int origin) {
-  return static_cast<off_t>(_lseeki64(fd, offset, origin));
-}
-
-// POSIX close/write aliases for Windows.
-inline int close(int fd) {
-  return _close(fd);
-}
-inline ssize_t write(int fd, const void* buf, size_t count) {
-  return _write(fd, buf, static_cast<unsigned int>(count));
-}
-
-// Provide folly::preadv on Windows if folly doesn't supply it.
-namespace folly {
-inline ssize_t preadv(int fd, const iovec* iov, int iovcnt, off_t offset) {
-  HANDLE h = reinterpret_cast<HANDLE>(_get_osfhandle(fd));
-  if (h == INVALID_HANDLE_VALUE) {
-    errno = EBADF;
-    return -1;
-  }
-  ssize_t totalRead = 0;
-  for (int i = 0; i < iovcnt; ++i) {
-    OVERLAPPED ov = {};
-    int64_t pos = offset + totalRead;
-    ov.Offset = static_cast<DWORD>(pos & 0xFFFFFFFF);
-    ov.OffsetHigh = static_cast<DWORD>((pos >> 32) & 0xFFFFFFFF);
-    DWORD bytesRead = 0;
-    if (!ReadFile(
-            h,
-            iov[i].iov_base,
-            static_cast<DWORD>(iov[i].iov_len),
-            &bytesRead,
-            &ov)) {
-      if (GetLastError() != ERROR_HANDLE_EOF) {
-        errno = EIO;
-        return -1;
-      }
-    }
-    totalRead += bytesRead;
-    if (bytesRead < iov[i].iov_len) {
-      break; // Short read — EOF.
-    }
-  }
-  return totalRead;
-}
-} // namespace folly
 #endif // _WIN32
 
 namespace facebook::velox {
@@ -576,7 +461,7 @@ void LocalWriteFile::write(
     int64_t length) {
   checkNotClosed(closed_);
   VELOX_CHECK_GE(offset, 0, "Offset cannot be negative.");
-  const auto bytesWritten = ::pwritev(
+  const auto bytesWritten = folly::pwritev(
       fd_, iovecs.data(), static_cast<ssize_t>(iovecs.size()), offset);
   VELOX_CHECK_EQ(
       bytesWritten,
