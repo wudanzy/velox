@@ -16,8 +16,10 @@
 
 #include "velox/common/memory/MemoryAllocator.h"
 
-#include <sys/mman.h>
+#include <velox/common/memory/MmapCompat.h>
+#ifndef _WIN32
 #include <sys/resource.h>
+#endif
 #include <iostream>
 #include <numeric>
 
@@ -453,6 +455,7 @@ std::string MemoryAllocator::getAndClearFailureMessage() {
 }
 
 namespace {
+#ifndef _WIN32
 struct TraceState {
   struct rusage rusage;
   Stats allocatorStats;
@@ -467,12 +470,24 @@ int64_t toUsec(struct timeval tv) {
 int32_t elapsedUsec(struct timeval end, struct timeval begin) {
   return toUsec(end) - toUsec(begin);
 }
+#endif // !_WIN32
 } // namespace
 
 void MemoryAllocator::getTracingHooks(
     std::function<void()>& init,
     std::function<std::string()>& report,
     std::function<int64_t()> ioVolume) {
+#ifdef _WIN32
+  // rusage/getrusage not available on Windows.
+  // Provide no-op tracing hooks.
+  init = []() {};
+  auto allocator = shared_from_this();
+  report = [allocator]() -> std::string {
+    std::stringstream out;
+    out << std::endl << allocator->toString() << std::endl;
+    return out.str();
+  };
+#else
   auto allocator = shared_from_this();
   auto state = std::make_shared<TraceState>();
   init = [state, allocator, ioVolume]() {
@@ -510,6 +525,7 @@ void MemoryAllocator::getTracingHooks(
     out << allocator->toString() << std::endl;
     return out.str();
   };
+#endif // _WIN32
 }
 
 } // namespace facebook::velox::memory

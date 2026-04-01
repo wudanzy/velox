@@ -18,7 +18,7 @@
 #include <folly/system/HardwareConcurrency.h>
 #include "velox/common/memory/Memory.h"
 
-#include <sys/mman.h>
+#include <velox/common/memory/MmapCompat.h>
 
 namespace facebook::velox::memory {
 MallocAllocator::MallocAllocator(const Options& options)

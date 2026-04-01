@@ -16,7 +16,7 @@
 
 #include "velox/common/memory/MmapAllocator.h"
 
-#include <sys/mman.h>
+#include <velox/common/memory/MmapCompat.h>
 
 #include "velox/common/base/Counters.h"
 #include "velox/common/base/Portability.h"
