@@ -20,8 +20,10 @@
 #include <azure/storage/blobs/blob_container_client.hpp>
 #include <azure/storage/blobs/block_blob_client.hpp>
 #include <fmt/format.h>
+#ifndef _WIN32
 #include <pwd.h>
 #include <unistd.h>
+#endif
 #include <iostream>
 #include "boost/process.hpp"
 

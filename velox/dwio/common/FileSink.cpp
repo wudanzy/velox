@@ -20,10 +20,6 @@
 #include "velox/common/file/FileSystems.h"
 #include "velox/dwio/common/exception/Exception.h"
 
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <unistd.h>
-
 namespace facebook::velox::dwio::common {
 namespace {
 constexpr std::string_view kFileScheme{"file:"};

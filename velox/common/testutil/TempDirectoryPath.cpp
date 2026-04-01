@@ -16,6 +16,12 @@
 
 #include "velox/common/testutil/TempDirectoryPath.h"
 
+#ifdef _WIN32
+#include <direct.h>
+#include <io.h>
+#include <windows.h>
+#endif
+
 #include "boost/filesystem.hpp"
 
 namespace facebook::velox::common::testutil {
@@ -36,10 +42,28 @@ TempDirectoryPath::~TempDirectoryPath() {
 }
 
 std::string TempDirectoryPath::createTempDirectory() {
+#ifdef _WIN32
+  char tmpDir[MAX_PATH];
+  if (!GetTempPathA(MAX_PATH, tmpDir)) {
+    VELOX_FAIL("Cannot get temp directory");
+  }
+  // Create a unique subdirectory name.
+  char tmpPath[MAX_PATH];
+  if (!GetTempFileNameA(tmpDir, "vlx", 0, tmpPath)) {
+    VELOX_FAIL("Cannot create temp directory name");
+  }
+  // GetTempFileNameA creates a file; remove it and create a directory instead.
+  ::_unlink(tmpPath);
+  if (::_mkdir(tmpPath) != 0) {
+    VELOX_FAIL("Cannot create temp directory: {}", folly::errnoStr(errno));
+  }
+  return tmpPath;
+#else
   char tempPath[] = "/tmp/velox_test_XXXXXX";
   const char* tempDirectoryPath = ::mkdtemp(tempPath);
   VELOX_CHECK_NOT_NULL(tempDirectoryPath, "Cannot open temp directory");
   return tempDirectoryPath;
+#endif
 }
 
 } // namespace facebook::velox::common::testutil

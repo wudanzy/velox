@@ -29,7 +29,11 @@
 #include "velox/core/QueryConfig.h"
 #include "velox/external/hdfs/ArrowHdfsInternal.h"
 
+#ifndef _WIN32
 #include <unistd.h>
+#else
+#include <windows.h>
+#endif
 
 using namespace facebook::velox;
 using namespace facebook::velox::common::testutil;
@@ -183,7 +187,11 @@ void verifyFailures(LibHdfsShim* driver, hdfsFS hdfs) {
       if (retries >= kMaxRetries) {
         FAIL() << "MiniCluster doesn't stop after kMaxRetries try";
       } else {
+#ifndef _WIN32
         sleep(1);
+#else
+        Sleep(1000);
+#endif
         retries++;
       }
     }

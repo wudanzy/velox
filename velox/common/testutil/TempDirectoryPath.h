@@ -15,7 +15,12 @@
  */
 #pragma once
 
+#ifdef _WIN32
+#include <direct.h>
+#include <io.h>
+#else
 #include <unistd.h>
+#endif
 #include <cstdlib>
 #include <memory>
 #include <string>

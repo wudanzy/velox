@@ -16,8 +16,10 @@
 
 #include "velox/common/testutil/TempDirectoryPath.h"
 
+#ifndef _WIN32
 #include <pwd.h>
 #include <unistd.h>
+#endif
 #include <iostream>
 #include "boost/process.hpp"
 

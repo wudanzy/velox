@@ -29,7 +29,9 @@
 #include "velox/dwio/dwrf/common/Common.h"
 #include "velox/dwio/dwrf/test/TestReadFile.h"
 
+#ifndef _WIN32
 #include <fcntl.h>
+#endif
 #include <gtest/gtest.h>
 
 using namespace facebook::velox;
@@ -142,6 +144,7 @@ class CacheTest : public ::testing::Test {
     }
   }
 
+#ifndef _WIN32
   // Corrupts the file by invalidate its content.
   static void corruptSsdFile(const std::string& path) {
     const auto fd = ::open(path.c_str(), O_WRONLY);
@@ -149,6 +152,7 @@ class CacheTest : public ::testing::Test {
     ASSERT_EQ(ftruncate(fd, 0), 0);
     ASSERT_EQ(ftruncate(fd, size), 0);
   }
+#endif
 
   static void checkEntry(const cache::AsyncDataCacheEntry& entry) {
     uint64_t seed = entry.key().fileNum.id();

@@ -91,6 +91,13 @@ TEST(ProfilerTest, basic) {
 }
 
 int main(int argc, char** argv) {
+#ifdef _WIN32
+  // Windows does not support fork()/waitpid()/kill().
+  // Run tests directly without the child-process timeout wrapper.
+  testing::InitGoogleTest(&argc, argv);
+  folly::Init init(&argc, &argv, false);
+  return RUN_ALL_TESTS();
+#else
   // Fork a child process to run all the tests.
   int32_t pid = fork();
   if (pid < 0) {
@@ -140,4 +147,5 @@ int main(int argc, char** argv) {
   folly::Init init(&argc, &argv, false);
   return RUN_ALL_TESTS();
   return 0;
+#endif
 }

@@ -33,8 +33,10 @@
 #include <glog/logging.h>
 #include <gtest/gtest.h>
 
+#ifndef _WIN32
 #include <fcntl.h>
 #include <sys/types.h>
+#endif
 
 using namespace facebook::velox;
 using namespace facebook::velox::cache;

@@ -15,14 +15,18 @@
  */
 
 #include "velox/exec/tests/utils/PortUtil.h"
-#include <netinet/in.h>
-#include <sys/socket.h>
 #include <memory>
 #include "velox/common/base/Exceptions.h"
+
+#ifndef _WIN32
+#include <netinet/in.h>
+#include <sys/socket.h>
+#endif
 
 namespace facebook::velox::exec::test {
 namespace {
 
+#ifndef _WIN32
 void getFreePortsImpl(int numPorts, int* ports) {
   const std::unique_ptr<int[]> sockets(new int[numPorts]);
   for (int i = 0; i < numPorts; i++) {
@@ -49,9 +53,11 @@ void getFreePortsImpl(int numPorts, int* ports) {
     close(sockets[i]);
   }
 }
+#endif // !_WIN32
 
 } // namespace
 
+#ifndef _WIN32
 std::vector<int> getFreePorts(std::size_t numPorts) {
   std::vector<int> ports;
   ports.resize(numPorts);
@@ -64,5 +70,17 @@ int getFreePort() {
   getFreePortsImpl(1, &port);
   return port;
 }
+#else
+std::vector<int> getFreePorts(std::size_t numPorts) {
+  // TODO: Implement Windows version using WSAStartup/WSAEnumProtocols
+  // or dynamic port assignment. For now, return a placeholder.
+  return std::vector<int>(numPorts, 0);
+}
+
+int getFreePort() {
+  // TODO: Implement Windows version
+  return 0;
+}
+#endif // !_WIN32
 
 } // namespace facebook::velox::exec::test

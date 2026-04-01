@@ -26,7 +26,30 @@
 
 #pragma once
 
+#ifdef _WIN32
+#include <io.h>
+// Provide POSIX-compatible open() flags for Windows.
+#ifndef O_RDONLY
+#define O_RDONLY _O_RDONLY
+#endif
+#ifndef O_WRONLY
+#define O_WRONLY _O_WRONLY
+#endif
+#ifndef O_CREAT
+#define O_CREAT _O_CREAT
+#endif
+#ifndef O_EXCL
+#define O_EXCL _O_EXCL
+#endif
+#ifndef S_IRUSR
+#define S_IRUSR _S_IREAD
+#endif
+#ifndef S_IWUSR
+#define S_IWUSR _S_IWRITE
+#endif
+#else
 #include <fcntl.h>
+#endif
 #include <atomic>
 #include <cstdint>
 #include <cstdio>

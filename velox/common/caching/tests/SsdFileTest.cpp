@@ -22,7 +22,12 @@
 #include "velox/common/memory/Memory.h"
 #include "velox/common/testutil/TempDirectoryPath.h"
 
+#ifdef _WIN32
 #include <fcntl.h>
+#include <io.h>
+#else
+#include <fcntl.h>
+#endif
 #include <folly/executors/IOThreadPoolExecutor.h>
 #include <folly/executors/QueuedImmediateExecutor.h>
 #include <glog/logging.h>
@@ -117,10 +122,18 @@ class SsdFileTest : public testing::Test {
 
   // Corrupts the file by invalidate the last 1/10th of its content.
   void corruptSsdFile(const std::string& path) {
+#ifdef _WIN32
+    const auto fd = ::_open(path.c_str(), _O_WRONLY);
+    const auto size = ::_lseeki64(fd, 0, SEEK_END);
+    ASSERT_EQ(_chsize_s(fd, size / 10 * 9), 0);
+    ASSERT_EQ(_chsize_s(fd, size), 0);
+    ::_close(fd);
+#else
     const auto fd = ::open(path.c_str(), O_WRONLY);
     const auto size = ::lseek(fd, 0, SEEK_END);
     ASSERT_EQ(ftruncate(fd, size / 10 * 9), 0);
     ASSERT_EQ(ftruncate(fd, size), 0);
+#endif
   }
 
   static void initializeContents(int64_t sequence, memory::Allocation& alloc) {

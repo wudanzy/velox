@@ -29,10 +29,24 @@
 #ifdef linux
 #include <linux/fs.h>
 #endif // linux
+#ifndef _WIN32
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#else
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#define WIN32_LEAN_AND_MEAN
+#include <io.h>
+#include <windows.h>
+#endif // _WIN32
 #include <numeric>
+
+// IOV_MAX not defined on Windows; use a reasonable limit.
+#ifndef IOV_MAX
+#define IOV_MAX 1024
+#endif
 
 DECLARE_bool(velox_ssd_odirect);
 DECLARE_bool(velox_ssd_verify_write);

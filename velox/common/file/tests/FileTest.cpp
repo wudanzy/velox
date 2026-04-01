@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 
+#ifdef _WIN32
 #include <fcntl.h>
+#include <io.h>
+#else
+#include <fcntl.h>
+#endif
 #include <folly/executors/CPUThreadPoolExecutor.h>
 #include <folly/system/HardwareConcurrency.h>
 
@@ -360,7 +365,11 @@ TEST_P(LocalFileTest, readFileDestructor) {
     buf[tempFile->getPath().size()] = 0;
     ::memcpy(
         buf.get(), tempFile->getPath().c_str(), tempFile->getPath().size());
+#ifdef _WIN32
+    readFd = ::_open(buf.get(), _O_RDONLY);
+#else
     readFd = ::open(buf.get(), O_RDONLY);
+#endif
   }
   {
     LocalReadFile readFile(readFd);
