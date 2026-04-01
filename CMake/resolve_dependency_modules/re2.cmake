@@ -55,7 +55,11 @@ if("${ICU_SOURCE}" STREQUAL "BUNDLED")
   add_dependencies(re2 ICU ICU::uc)
 endif()
 
-set(re2_LIBRARIES ${re2_BINARY_DIR}/libre2.a)
+if(WIN32)
+  set(re2_LIBRARIES ${re2_BINARY_DIR}/re2.lib)
+else()
+  set(re2_LIBRARIES ${re2_BINARY_DIR}/libre2.a)
+endif()
 set(re2_INCLUDE_DIRS ${re2_SOURCE_DIR})
 
 set(RE2_ROOT ${re2_BINARY_DIR})

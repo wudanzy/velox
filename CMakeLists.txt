@@ -362,6 +362,15 @@ if(UNIX AND NOT APPLE)
   add_link_options("-Wl,-export-dynamic")
 endif()
 
+if(WIN32)
+  # Windows-specific settings for Clang builds
+  add_definitions(-DNOMINMAX)             # Prevent Windows.h min/max macros
+  add_definitions(-DWIN32_LEAN_AND_MEAN)  # Reduce Windows.h bloat
+  add_definitions(-D_CRT_SECURE_NO_WARNINGS)
+  # Windows SDK libraries needed for platform abstraction
+  link_libraries(kernel32 advapi32)
+endif()
+
 # Required so velox code can be used in a dynamic library
 set(CMAKE_POSITION_INDEPENDENT_CODE TRUE)
 
@@ -390,13 +399,40 @@ if(
   )
 endif()
 
-execute_process(
-  COMMAND
-    bash -c
-    "( source ${CMAKE_CURRENT_SOURCE_DIR}/scripts/setup-helper-functions.sh && echo -n $(get_cxx_flags $ENV{CPU_TARGET}))"
-  OUTPUT_VARIABLE SCRIPT_CXX_FLAGS
-  RESULT_VARIABLE COMMAND_STATUS
-)
+if(WIN32)
+  # On Windows, detect CPU flags without bash.
+  # Clang on Windows supports the same SIMD flags as on Linux.
+  # Default to AVX2 on x86_64; can be overridden via CPU_TARGET env var.
+  if(DEFINED ENV{CPU_TARGET})
+    set(_CPU_TARGET "$ENV{CPU_TARGET}")
+  else()
+    set(_CPU_TARGET "")
+  endif()
+
+  if(_CPU_TARGET STREQUAL "avx")
+    set(SCRIPT_CXX_FLAGS "-mavx2 -mfma -mavx -mf16c -mlzcnt -mbmi2")
+  elseif(_CPU_TARGET STREQUAL "sse")
+    set(SCRIPT_CXX_FLAGS "-msse4.2")
+  elseif(_CPU_TARGET STREQUAL "aarch64")
+    set(SCRIPT_CXX_FLAGS "")
+  else()
+    # Auto-detect: default to AVX2 on x86_64 Windows (most modern CPUs)
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "AMD64|x86_64")
+      set(SCRIPT_CXX_FLAGS "-mavx2 -mfma -mavx -mf16c -mlzcnt -mbmi2")
+    else()
+      set(SCRIPT_CXX_FLAGS "")
+    endif()
+  endif()
+  set(COMMAND_STATUS 0)
+else()
+  execute_process(
+    COMMAND
+      bash -c
+      "( source ${CMAKE_CURRENT_SOURCE_DIR}/scripts/setup-helper-functions.sh && echo -n $(get_cxx_flags $ENV{CPU_TARGET}))"
+    OUTPUT_VARIABLE SCRIPT_CXX_FLAGS
+    RESULT_VARIABLE COMMAND_STATUS
+  )
+endif()
 
 if(COMMAND_STATUS EQUAL "1")
   message(FATAL_ERROR "Unable to determine compiler flags!")
@@ -517,7 +553,8 @@ endif()
 # Set after the test of the CUDA compiler. Otherwise, the test fails with
 # -latomic not found because it is added right after the compiler exe.
 if(
-  "${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang"
+  NOT WIN32
+  AND "${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang"
   AND "${CMAKE_CXX_COMPILER_VERSION}" VERSION_GREATER_EQUAL 15
 )
   set(CMAKE_EXE_LINKER_FLAGS "-latomic")

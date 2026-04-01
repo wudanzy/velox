@@ -32,23 +32,49 @@ message(STATUS "Building ICU4C from source")
 
 ProcessorCount(NUM_JOBS)
 velox_set_with_default(NUM_JOBS NUM_THREADS ${NUM_JOBS})
-find_program(MAKE_PROGRAM make REQUIRED)
 
 set(ICU_CFG --disable-tests --disable-samples)
-set(
-  HOST_ENV_CMAKE
-  ${CMAKE_COMMAND}
-  -E
-  env
-  CC="${CMAKE_C_COMPILER}"
-  CXX="${CMAKE_CXX_COMPILER}"
-  CFLAGS="${CMAKE_C_FLAGS}"
-  CXXFLAGS="${CMAKE_CXX_FLAGS} -w"
-  LDFLAGS="${CMAKE_MODULE_LINKER_FLAGS}"
-)
 set(ICU_DIR ${CMAKE_CURRENT_BINARY_DIR}/_deps/icu)
 set(ICU_INCLUDE_DIRS ${ICU_DIR}/include)
 set(ICU_LIBRARIES ${ICU_DIR}/lib)
+
+if(WIN32)
+  # ICU on Windows: use MSYS2/MinGW make or pre-built binaries.
+  # The autotools configure script works under MSYS2 bash.
+  find_program(MAKE_PROGRAM make)
+  find_program(BASH_PROGRAM bash)
+  if(NOT MAKE_PROGRAM OR NOT BASH_PROGRAM)
+    message(FATAL_ERROR
+      "Building ICU from source on Windows requires 'make' and 'bash' "
+      "(e.g., from MSYS2 or Git for Windows). "
+      "Alternatively, set ICU_SOURCE=SYSTEM and install ICU via vcpkg."
+    )
+  endif()
+  set(
+    HOST_ENV_CMAKE
+    ${CMAKE_COMMAND}
+    -E
+    env
+    CC="${CMAKE_C_COMPILER}"
+    CXX="${CMAKE_CXX_COMPILER}"
+    CFLAGS="${CMAKE_C_FLAGS}"
+    CXXFLAGS="${CMAKE_CXX_FLAGS} -w"
+    LDFLAGS="${CMAKE_MODULE_LINKER_FLAGS}"
+  )
+else()
+  find_program(MAKE_PROGRAM make REQUIRED)
+  set(
+    HOST_ENV_CMAKE
+    ${CMAKE_COMMAND}
+    -E
+    env
+    CC="${CMAKE_C_COMPILER}"
+    CXX="${CMAKE_CXX_COMPILER}"
+    CFLAGS="${CMAKE_C_FLAGS}"
+    CXXFLAGS="${CMAKE_CXX_FLAGS} -w"
+    LDFLAGS="${CMAKE_MODULE_LINKER_FLAGS}"
+  )
+endif()
 
 # We can not use FetchContent as ICU does not use cmake
 ExternalProject_Add(
@@ -83,7 +109,11 @@ set(
 
 foreach(component ${icu_components})
   add_library(ICU::${component} SHARED IMPORTED)
-  string(CONCAT ICU_${component}_LIBRARY ${ICU_LIBRARIES} "/libicu" ${component} ".so")
+  if(WIN32)
+    string(CONCAT ICU_${component}_LIBRARY ${ICU_LIBRARIES} "/icu" ${component} ".dll")
+  else()
+    string(CONCAT ICU_${component}_LIBRARY ${ICU_LIBRARIES} "/libicu" ${component} ".so")
+  endif()
   file(TOUCH ${ICU_${component}_LIBRARY})
   set_target_properties(
     ICU::${component}

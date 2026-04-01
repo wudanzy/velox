@@ -26,7 +26,22 @@ set(
 velox_resolve_dependency_url(STEMMER)
 
 message(STATUS "Building stemmer from source")
-find_program(MAKE_PROGRAM make REQUIRED)
+if(WIN32)
+  find_program(MAKE_PROGRAM make)
+  if(NOT MAKE_PROGRAM)
+    # Try mingw32-make as fallback on Windows
+    find_program(MAKE_PROGRAM mingw32-make)
+  endif()
+  if(NOT MAKE_PROGRAM)
+    message(FATAL_ERROR
+      "Building stemmer from source on Windows requires 'make' or 'mingw32-make' "
+      "(e.g., from MSYS2 or MinGW). "
+      "Alternatively, set stemmer_SOURCE=SYSTEM and install libstemmer separately."
+    )
+  endif()
+else()
+  find_program(MAKE_PROGRAM make REQUIRED)
+endif()
 
 set(STEMMER_PREFIX "${CMAKE_BINARY_DIR}/_deps/libstemmer")
 set(STEMMER_INCLUDE_PATH ${STEMMER_PREFIX}/src/libstemmer/include)

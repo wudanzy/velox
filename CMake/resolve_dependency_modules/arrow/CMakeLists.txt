@@ -26,6 +26,8 @@ if(VELOX_ENABLE_ARROW)
   if(NOT DEFINED ENV{BOOST_ROOT} OR "$ENV{BOOST_ROOT}" STREQUAL "")
     if(DEFINED ENV{INSTALL_PREFIX} AND NOT "$ENV{INSTALL_PREFIX}" STREQUAL "")
       set(BOOST_ROOT "$ENV{INSTALL_PREFIX}")
+    elseif(WIN32)
+      set(BOOST_ROOT "C:/local")
     else()
       set(BOOST_ROOT "/usr/local")
     endif()
@@ -61,10 +63,19 @@ if(VELOX_ENABLE_ARROW)
   )
   set(ARROW_LIBDIR ${ARROW_PREFIX}/install/lib)
 
+  # Platform-specific library naming
+  if(WIN32)
+    set(ARROW_LIB_SUFFIX ".lib")
+    set(ARROW_LIB_PREFIX "")
+  else()
+    set(ARROW_LIB_SUFFIX ".a")
+    set(ARROW_LIB_PREFIX "lib")
+  endif()
+
   add_library(thrift STATIC IMPORTED GLOBAL)
   if(NOT Thrift_FOUND)
     set(THRIFT_ROOT ${ARROW_PREFIX}/src/arrow_ep-build/thrift_ep-install)
-    set(THRIFT_LIB ${THRIFT_ROOT}/lib/libthrift.a)
+    set(THRIFT_LIB ${THRIFT_ROOT}/lib/${ARROW_LIB_PREFIX}thrift${ARROW_LIB_SUFFIX})
 
     file(MAKE_DIRECTORY ${THRIFT_ROOT}/include)
     set(THRIFT_INCLUDE_DIR ${THRIFT_ROOT}/include)
@@ -92,7 +103,7 @@ if(VELOX_ENABLE_ARROW)
     URL_HASH ${VELOX_ARROW_BUILD_SHA256_CHECKSUM}
     SOURCE_SUBDIR cpp
     CMAKE_ARGS ${ARROW_CMAKE_ARGS}
-    BUILD_BYPRODUCTS ${ARROW_LIBDIR}/libarrow.a ${ARROW_LIBDIR}/libarrow_testing.a ${THRIFT_LIB}
+    BUILD_BYPRODUCTS ${ARROW_LIBDIR}/${ARROW_LIB_PREFIX}arrow${ARROW_LIB_SUFFIX} ${ARROW_LIBDIR}/${ARROW_LIB_PREFIX}arrow_testing${ARROW_LIB_SUFFIX} ${THRIFT_LIB}
     PATCH_COMMAND
       git apply ${CMAKE_CURRENT_LIST_DIR}/cmake-compatibility.patch && git apply
       ${CMAKE_CURRENT_LIST_DIR}/thrift-download.patch
@@ -108,10 +119,10 @@ if(VELOX_ENABLE_ARROW)
     arrow_testing
     PROPERTIES INTERFACE_INCLUDE_DIRECTORIES ${ARROW_PREFIX}/install/include
   )
-  set_target_properties(arrow PROPERTIES IMPORTED_LOCATION ${ARROW_LIBDIR}/libarrow.a)
+  set_target_properties(arrow PROPERTIES IMPORTED_LOCATION ${ARROW_LIBDIR}/${ARROW_LIB_PREFIX}arrow${ARROW_LIB_SUFFIX})
   set_property(TARGET arrow PROPERTY INTERFACE_LINK_LIBRARIES ${RE2} thrift)
   set_target_properties(
     arrow_testing
-    PROPERTIES IMPORTED_LOCATION ${ARROW_LIBDIR}/libarrow_testing.a
+    PROPERTIES IMPORTED_LOCATION ${ARROW_LIBDIR}/${ARROW_LIB_PREFIX}arrow_testing${ARROW_LIB_SUFFIX}
   )
 endif()
