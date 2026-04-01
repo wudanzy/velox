@@ -1473,7 +1473,12 @@ void MemoryPoolImpl::handleAllocationFailure(
     // by default hence this signal should never occur naturally. Raising a
     // signal other than SIGABRT makes it easier to distinguish an allocation
     // failure from any other crash
+#ifdef _WIN32
+    // SIGBUS is not available on Windows; use SIGABRT instead.
+    raise(SIGABRT);
+#else
     raise(SIGBUS);
+#endif
   }
 
   VELOX_MEM_ALLOC_ERROR(failureMessage);

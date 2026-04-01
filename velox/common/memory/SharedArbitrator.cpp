@@ -17,7 +17,9 @@
 #include "velox/common/memory/SharedArbitrator.h"
 #include <folly/system/HardwareConcurrency.h>
 #include <folly/system/ThreadName.h>
+#ifndef _WIN32
 #include <pthread.h>
+#endif
 #include <mutex>
 #include "velox/common/base/AsyncSource.h"
 #include "velox/common/base/Exceptions.h"

@@ -14,7 +14,17 @@
  * limitations under the License.
  */
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
 #include <dlfcn.h>
+#endif
 #include <iostream>
 #include "velox/common/base/Exceptions.h"
 
@@ -23,6 +33,37 @@ namespace facebook::velox {
 void loadDynamicLibrary(
     const std::string& fileName,
     const std::string& registrationFunctionName) {
+#ifdef _WIN32
+  // Try to dynamically load the shared library.
+  HMODULE handler = LoadLibraryA(fileName.c_str());
+
+  if (handler == nullptr) {
+    VELOX_USER_FAIL(
+        "Error while loading shared library: {} (error code {})",
+        fileName,
+        GetLastError());
+  }
+
+  LOG(INFO) << "Loaded library " << fileName << ". Searching registry symbol "
+            << registrationFunctionName;
+
+  // Lookup the symbol.
+  FARPROC registrySymbol =
+      GetProcAddress(handler, registrationFunctionName.c_str());
+  auto loadUserLibrary = reinterpret_cast<void (*)()>(registrySymbol);
+
+  if (loadUserLibrary == nullptr) {
+    VELOX_USER_FAIL(
+        "Couldn't find Velox registry symbol '{}' in '{}' (error code {})",
+        registrationFunctionName,
+        fileName,
+        GetLastError());
+  }
+
+  // Invoke the registry function.
+  loadUserLibrary();
+  LOG(INFO) << "Registered functions by " << registrationFunctionName;
+#else
   // Try to dynamically load the shared library.
   void* handler = dlopen(fileName.c_str(), RTLD_NOW);
 
@@ -53,6 +94,7 @@ void loadDynamicLibrary(
   // Invoke the registry function.
   loadUserLibrary();
   LOG(INFO) << "Registered functions by " << registrationFunctionName;
+#endif
 }
 
 } // namespace facebook::velox

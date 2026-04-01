@@ -23,10 +23,12 @@
 #include <mutex>
 #include <thread>
 
+#ifndef _WIN32
 #include <fcntl.h>
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#endif
 
 DEFINE_string(profiler_tmp_dir, "/tmp", "Writable temp for perf.data");
 
@@ -68,6 +70,24 @@ int64_t Profiler::cpuAtSampleStart_;
 int64_t Profiler::cpuAtLastCheck_;
 std::function<void()> Profiler::startExtra_;
 std::function<std::string()> Profiler::extraReport_;
+
+#ifdef _WIN32
+
+// Profiler is Linux-only (requires perf, getrusage, etc.)
+bool Profiler::isRunning() {
+  return false;
+}
+
+void Profiler::start(
+    const std::string& path,
+    std::function<void()> extraStart,
+    std::function<std::string()> extraReport) {
+  VELOX_FAIL("Profiler is only available for Linux");
+}
+
+void Profiler::stop() {}
+
+#else // !_WIN32
 
 namespace {
 std::string hostname;
@@ -358,5 +378,7 @@ void Profiler::stop() {
   }
   LOG(INFO) << "Stopped profiling";
 }
+
+#endif // _WIN32
 
 } // namespace facebook::velox::process

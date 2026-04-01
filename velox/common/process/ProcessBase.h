@@ -16,8 +16,14 @@
 
 #pragma once
 
+#ifdef _WIN32
+#include <cstdint>
+using pid_t = int;
+using pthread_t = uint64_t;
+#else
 #include <pthread.h>
 #include <sys/types.h>
+#endif
 #include <cstdint>
 #include <string>
 #include <vector>
