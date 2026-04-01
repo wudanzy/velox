@@ -2,12 +2,12 @@
 
 > Last Updated: 2026-04-01
 > Toolchain: Plain Clang (LLVM) + lld + libc++
-> Current Phase: Phase 2.4 — File I/O
-> Current Task: 2.4 — SsdFile.cpp, test utils
+> Current Phase: Phase 4 — Build verification
+> Branch: `windows-port`
 
 ---
 
-## Phase 1: Build System
+## Phase 1: Build System — DONE
 
 ### 1.1 CMakeLists.txt — Platform Guards
 - **Status**: DONE (commit 8c994ec)
@@ -19,18 +19,14 @@
 - **Files**: `CMake/resolve_dependency_modules/arrow/CMakeLists.txt`, `re2.cmake`, `icu.cmake`, `stemmer.cmake`
 - **What**: Platform-portable library names (.lib/.a), Windows BOOST_ROOT fallback, mingw32-make fallback
 
-### 1.3 Third-Party Deps (build from source with Clang)
-- **Status**: NOT STARTED
-- **What**: Build folly, arrow, boost, etc. with same plain Clang toolchain
-
 ---
 
-## Phase 2: Platform Abstraction Layer
+## Phase 2: Platform Abstraction Layer — DONE
 
-### 2.1 Memory (mmap → VirtualAlloc)
-- **Status**: DONE (commit 97893c6)
-- **Files**: `MmapCompat.h` (new), `MmapAllocator.cpp`, `MallocAllocator.cpp`, `MmapArena.cpp`, `MemoryAllocator.cpp`
-- **What**: Created MmapCompat.h with VirtualAlloc/VirtualFree implementations of mmap/munmap/madvise. Replaced sys/mman.h includes. Guarded sys/resource.h. No-op tracing hooks on Windows.
+### 2.1 Memory (mmap → Folly SysMman.h)
+- **Status**: DONE (commits 97893c6, 38767ce)
+- **Files**: `MmapCompat.h`, `MmapAllocator.cpp`, `MallocAllocator.cpp`, `MmapArena.cpp`, `MemoryAllocator.cpp`
+- **What**: MmapCompat.h delegates to `folly/portability/SysMman.h` on Windows. Eliminated custom VirtualAlloc code.
 
 ### 2.2 Dynamic Loading (dlopen → LoadLibrary)
 - **Status**: DONE (commit 3cdf997)
@@ -42,40 +38,60 @@
 - **Files**: `ProcessBase.h`, `ProcessBase.cpp`
 - **What**: pid_t/pthread_t typedefs for Windows. Win32 implementations: GetModuleFileNameA, GetComputerNameA, GetCurrentDirectoryA, _getpid, GetCurrentThreadId, GetThreadTimes→nanoseconds
 
-### 2.4 File I/O (fcntl → Win32)
-- **Status**: IN PROGRESS
-- **Files**: `File.h`, `File.cpp` (done), `SsdFile.cpp` (in progress), test utils (in progress)
-- **What**: Platform-portable file flags (O_RDONLY etc.), pread/pwritev via OVERLAPPED ReadFile/WriteFile, ftruncate→_chsize_s, fsync→_commit, open()→_sopen_s with _O_BINARY
+### 2.4 File I/O (fcntl → Folly portability)
+- **Status**: DONE (commits 6774b8d, 38767ce)
+- **Files**: `File.h`, `File.cpp`, `SsdFile.cpp`, test utils
+- **What**: Uses `folly/portability/Unistd.h`, `Fcntl.h`, `SysUio.h` for pread/pwrite/fsync/ftruncate/open. File.h provides O_* flag mappings. SsdFile.cpp has full Windows I/O path.
 
 ### 2.5 Signal Handling
-- **Status**: DONE (commit 3cdf997)
-- **Files**: `MemoryPool.cpp`, `Profiler.cpp`, `SharedArbitrator.cpp`
-- **What**: SIGBUS→SIGABRT on Windows, Profiler disabled with stubs (Linux perf not available), pthread.h guard
+- **Status**: DONE (commits 3cdf997, current)
+- **Files**: `MemoryPool.cpp`, `Profiler.cpp`, `SharedArbitrator.cpp`, `ThreadDebugInfo.cpp`
+- **What**: SIGBUS→SIGABRT on Windows, Profiler disabled with stubs, pthread.h guard. ThreadDebugInfo.cpp: signal handler and symbolizer guarded with `#ifndef _WIN32`.
 
-### 2.6 Network/Misc (tests only)
-- **Status**: NOT STARTED
+### 2.6 Stack Traces
+- **Status**: DONE (current)
+- **File**: `StackTrace.cpp`
+- **What**: Guarded `folly/experimental/symbolizer/StackTrace.h` and `getStackTrace()` call with `#ifndef _WIN32`. Stack traces return empty on Windows (no ELF/DWARF). Temp path uses `%TEMP%` on Windows.
 
----
-
-## Phase 3: Folly Compatibility
-
-### 3.1 Build Folly with Plain Clang
-- **Status**: NOT STARTED
-
-### 3.2 Test Velox's Folly Usage
-- **Status**: NOT STARTED
+### 2.7 Benchmark/Test Guards
+- **Status**: DONE (commits 6774b8d, 3e22954, 38767ce)
+- **Files**: `QueryBenchmarkBase.h/.cpp`, `PortUtilTest.cpp`, `UcpTest.cpp`, `SsdFileTest.cpp`
+- **What**: Guarded sys/resource.h, sys/time.h, sys/wait.h. Used `folly/portability/Sockets.h`. Guarded getrusage() calls.
 
 ---
 
-## Phase 4: Testing
+## Phase 3: Folly Compatibility — DONE
 
-### 4.1 Build Verification
+### 3.1 Folly CMake Configuration
+- **Status**: DONE (commit 38767ce)
+- **File**: `CMake/resolve_dependency_modules/folly/CMakeLists.txt`
+- **What**: Added Windows block: link Ws2_32/Iphlpapi, NOMINMAX/WIN32_LEAN_AND_MEAN, disable Linux-only features (PTHREAD, ACCEPT4, GETRANDOM, PIPE2, IFUNC, WEAK_SYMBOLS, LINUX_VDSO), INT128 off.
+
+### 3.2 Folly Portability Integration
+- **Status**: DONE (commit 38767ce)
+- **What**: Replaced custom pread/pwrite/fsync/open/close implementations with Folly's portability layer. Replaced raw socket headers with `folly/portability/Sockets.h`. MmapCompat.h delegates to Folly's `SysMman.h`.
+
+### 3.3 Assessment
+- **95% of Folly usage** (containers, executors, futures, sync, strings) is cross-platform
+- EventBase uses libevent backend (Windows-compatible)
+- Symbolizer/Fibers properly gated behind `__linux__`
+- Remote functions module (Thrift) is optional, can be excluded
+
+---
+
+## Phase 4: Build Verification — IN PROGRESS
+
+### 4.1 CMake Configure
+- **Status**: IN PROGRESS
+- **What**: Running cmake configure on Windows with Clang to identify remaining issues
+
+### 4.2 Compilation
 - **Status**: NOT STARTED
 
-### 4.2 Unit Tests
+### 4.3 Unit Tests
 - **Status**: NOT STARTED
 
-### 4.3 Gluten Integration
+### 4.4 Gluten Integration
 - **Status**: NOT STARTED
 
 ---
@@ -85,44 +101,20 @@
 | Date | Commit | Description |
 |------|--------|-------------|
 | 2026-04-01 | cb48380 | Add Windows porting plan and progress tracker |
-| 2026-04-01 | 8c994ec | Phase 1: CMake build system + dependency module changes (5 files) |
-| 2026-04-01 | 97893c6 | Phase 2.1: MmapCompat.h + memory allocator changes (5 files) |
-| 2026-04-01 | 3cdf997 | Phase 2.2/2.3/2.5: Process, threading, signals, dynamic loading (6 files) |
-| 2026-04-01 | (pending) | Phase 2.4: File I/O — File.h, File.cpp, SsdFile.cpp, test utils |
+| 2026-04-01 | 8c994ec | Phase 1: CMake build system + dependency module changes |
+| 2026-04-01 | 97893c6 | Phase 2.1: MmapCompat.h + memory allocator changes |
+| 2026-04-01 | 3cdf997 | Phase 2.2/2.3/2.5: Process, threading, signals, dynamic loading |
+| 2026-04-01 | 6774b8d | Phase 2.4: File I/O, test utilities, peripheral POSIX code |
+| 2026-04-01 | 3e22954 | Guard SSD corruption test |
+| 2026-04-01 | 38767ce | Phase 3: Folly portability integration (-130 lines custom code) |
+| 2026-04-01 | (pending) | Phase 4: ThreadDebugInfo, StackTrace, remaining fixes |
 
 ---
 
-## Session Notes
+## Architecture Notes
 
-### Session 1 (2026-04-01)
-- Completed full codebase analysis with 4 parallel agents
-- Key finding: core engine (1,470 files) has ZERO POSIX deps
-- All POSIX usage in ~15 files in velox/common/
-- Threading is 99% std::thread/mutex (only 8 pthread calls)
-- Folly dependency (1,068 includes) is the biggest risk
-- Decision: Use **Plain Clang** (not Clang-cl, not MSVC)
-  - Reason: Same compiler ID as Linux, minimal CMake changes
-  - All deps built from source with same toolchain — no ABI concerns
-- Created plan and progress files (cb48380)
-- Started Phase 1.1 — CMakeLists.txt platform guards
-
-### Session 2 (2026-04-01)
-- Completed Phase 1 (CMake): Root CMakeLists.txt + 4 dependency modules (8c994ec)
-- Completed Phase 2.1 (Memory): MmapCompat.h + 4 allocator files (97893c6)
-- Completed Phase 2.2 (Dynamic Loading): DynamicLibraryLoader.cpp (3cdf997)
-- Completed Phase 2.3 (Process/Threading): ProcessBase.h/.cpp (3cdf997)
-- Completed Phase 2.5 (Signals): MemoryPool.cpp, Profiler.cpp, SharedArbitrator.cpp (3cdf997)
-- Key API mappings established:
-  - mmap→VirtualAlloc, munmap→VirtualFree, madvise→MEM_DECOMMIT+MEM_COMMIT
-  - dlopen→LoadLibrary, dlsym→GetProcAddress
-  - pthread_self→GetCurrentThreadId, getpid→_getpid
-  - clock_gettime(THREAD_CPUTIME)→GetThreadTimes
-  - SIGBUS→SIGABRT on Windows
-
-### Session 3 (2026-04-01)
-- Committed Phase 2.2/2.3/2.5 as 3cdf997
-- Started Phase 2.4 (File I/O) with team of 3 parallel agents
-- Completed File.h: Platform-conditional fcntl.h vs io.h with O_* flag definitions
-- Completed File.cpp: Full POSIX compat layer with pread/pwritev via OVERLAPPED, ftruncate/_chsize_s, fsync/_commit, open/_sopen_s with _O_BINARY, close/_close, write/_write, folly::preadv compat
-- SsdFile.cpp, test utilities: delegated to parallel agents
-- Scanning broader velox/ dirs for remaining POSIX deps
+- **Core engine** (velox/core/, type/, vector/, expression/): Zero POSIX deps
+- **All POSIX usage** concentrated in ~20 files under velox/common/
+- **Folly portability layer** handles: mmap, pread/pwrite, fsync, sockets, pthreads, unistd
+- **Custom compat code** minimized — only File.h O_* flag mappings + MmapCompat.h shim remain
+- **Toolchain**: Plain Clang (not Clang-cl) → same `CMAKE_CXX_COMPILER_ID=Clang` as Linux

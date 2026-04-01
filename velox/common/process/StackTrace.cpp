@@ -30,7 +30,9 @@
 #include <fmt/format.h>
 #include <folly/Indestructible.h>
 #include <folly/String.h>
+#ifndef _WIN32
 #include <folly/experimental/symbolizer/StackTrace.h>
+#endif
 
 #include "velox/common/process/ProcessBase.h"
 
@@ -70,6 +72,7 @@ void StackTrace::create(int32_t skipFrames) {
   const int32_t kMaxFrames = 75;
 
   btPtrs_.clear();
+#ifndef _WIN32
   uintptr_t btPtrs[kMaxFrames];
   ssize_t framecount = folly::symbolizer::getStackTrace(btPtrs, kMaxFrames);
   if (framecount <= 0) {
@@ -83,6 +86,7 @@ void StackTrace::create(int32_t skipFrames) {
   for (int32_t i = skipFrames; i < framecount; i++) {
     btPtrs_.push_back(reinterpret_cast<void*>(btPtrs[i]));
   }
+#endif
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -142,7 +146,17 @@ std::string StackTrace::log(
   msg += toString();
   msg += "\n";
 
-  std::string tracefn = "/tmp/stacktrace." + pid + ".log";
+  std::string tracefn;
+#ifdef _WIN32
+  // Use TEMP directory on Windows; fall back to current dir.
+  const char* tmpDir = std::getenv("TEMP");
+  if (!tmpDir) {
+    tmpDir = ".";
+  }
+  tracefn = std::string(tmpDir) + "\\stacktrace." + pid + ".log";
+#else
+  tracefn = "/tmp/stacktrace." + pid + ".log";
+#endif
   std::ofstream f(tracefn.c_str());
   if (f) {
     f << msg;

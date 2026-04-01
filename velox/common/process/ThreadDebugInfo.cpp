@@ -16,7 +16,10 @@
 
 #include "velox/common/process/ThreadDebugInfo.h"
 
+#ifndef _WIN32
 #include <folly/experimental/symbolizer/SignalHandler.h>
+#include <unistd.h>
+#endif
 #include <glog/logging.h>
 
 namespace facebook::velox::process {
@@ -28,6 +31,7 @@ thread_local const ThreadDebugInfo* threadDebugInfo = nullptr;
 // printCurrentQueryId() again.
 thread_local bool fatalSignalProcessed = false;
 
+#ifndef _WIN32
 static void printCurrentQueryId() {
   const ThreadDebugInfo* info = GetThreadDebugInfo();
   if (info == nullptr) {
@@ -49,6 +53,7 @@ static void printCurrentQueryId() {
   }
   write(STDERR_FILENO, "\n", 1);
 }
+#endif
 
 const ThreadDebugInfo* GetThreadDebugInfo() {
   return threadDebugInfo;
@@ -73,11 +78,13 @@ ScopedThreadDebugInfo::~ScopedThreadDebugInfo() {
 }
 
 void addDefaultFatalSignalHandler() {
+#ifndef _WIN32
   static bool initialized = false;
   if (!initialized) {
     folly::symbolizer::addFatalSignalCallback(&printCurrentQueryId);
     initialized = true;
   }
+#endif
 }
 
 } // namespace facebook::velox::process
