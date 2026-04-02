@@ -20,6 +20,10 @@
 #include <ctime>
 #include <iomanip>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include <fmt/core.h>
 #include <glog/logging.h>
 
@@ -401,10 +405,22 @@ uint64_t TimerTree::now() const {
 }
 
 uint64_t TimerTree::cpuNow() const {
+#ifdef _WIN32
+  FILETIME creation, exit, kernel, user;
+  GetThreadTimes(GetCurrentThread(), &creation, &exit, &kernel, &user);
+  // FILETIME is in 100-nanosecond intervals. Convert to nanoseconds.
+  ULARGE_INTEGER uKernel, uUser;
+  uKernel.LowPart = kernel.dwLowDateTime;
+  uKernel.HighPart = kernel.dwHighDateTime;
+  uUser.LowPart = user.dwLowDateTime;
+  uUser.HighPart = user.dwHighDateTime;
+  return (uKernel.QuadPart + uUser.QuadPart) * 100ULL;
+#else
   struct timespec ts{};
   clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
   return static_cast<uint64_t>(ts.tv_sec) * 1'000'000'000ULL +
       static_cast<uint64_t>(ts.tv_nsec);
+#endif
 }
 
 TimerNode* TimerTree::getOrCreateNode(const std::string& path) {

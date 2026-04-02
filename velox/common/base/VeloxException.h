@@ -21,6 +21,14 @@
 
 #include <folly/Exception.h>
 #include <folly/FixedString.h>
+
+// On MSVC-ABI targets, Clang does not support the GNU string literal operator
+// template, so `_fs` is unavailable. Use `_fs32` as a portable alternative.
+#if defined(_MSC_VER) || (defined(_WIN32) && !defined(__GNUC__))
+#define VELOX_FS(s) s##_fs32
+#else
+#define VELOX_FS(s) s##_fs
+#endif
 #include <folly/String.h>
 #include <folly/synchronization/CallOnce.h>
 #include <gflags/gflags.h>
@@ -46,19 +54,19 @@ using namespace folly::string_literals;
 /// or an unsupported pattern of use are classified with source USER. Examples
 /// of errors in this category include syntax errors, unavailable names or
 /// objects.
-inline constexpr auto kErrorSourceUser = "USER"_fs;
+inline constexpr auto kErrorSourceUser = VELOX_FS("USER");
 
 /// Errors where the root cause of the problem is an unexpected internal state
 /// in the system.
-inline constexpr auto kErrorSourceRuntime = "RUNTIME"_fs;
+inline constexpr auto kErrorSourceRuntime = VELOX_FS("RUNTIME");
 
 /// Errors where the root cause of the problem is some unreliable aspect of the
 /// system are classified with source SYSTEM.
-inline constexpr auto kErrorSourceSystem = "SYSTEM"_fs;
+inline constexpr auto kErrorSourceSystem = VELOX_FS("SYSTEM");
 
 /// Errors where the root cause of the problem is some external dependency (e.g.
 /// storage)
-inline constexpr auto kErrorSourceExternal = "EXTERNAL"_fs;
+inline constexpr auto kErrorSourceExternal = VELOX_FS("EXTERNAL");
 } // namespace error_source
 
 namespace error_code {
@@ -67,74 +75,74 @@ using namespace folly::string_literals;
 ///====================== User Error Codes ======================:
 
 /// A generic user error code
-inline constexpr auto kGenericUserError = "GENERIC_USER_ERROR"_fs;
+inline constexpr auto kGenericUserError = VELOX_FS("GENERIC_USER_ERROR");
 
 /// An error raised when an argument verification fails
-inline constexpr auto kInvalidArgument = "INVALID_ARGUMENT"_fs;
+inline constexpr auto kInvalidArgument = VELOX_FS("INVALID_ARGUMENT");
 
 /// An error raised when a requested operation is not supported.
-inline constexpr auto kUnsupported = "UNSUPPORTED"_fs;
+inline constexpr auto kUnsupported = VELOX_FS("UNSUPPORTED");
 
 /// Arithmetic errors - underflow, overflow, divide by zero etc.
-inline constexpr auto kArithmeticError = "ARITHMETIC_ERROR"_fs;
+inline constexpr auto kArithmeticError = VELOX_FS("ARITHMETIC_ERROR");
 
 /// An error raised when types are not compatible
-inline constexpr auto kSchemaMismatch = "SCHEMA_MISMATCH"_fs;
+inline constexpr auto kSchemaMismatch = VELOX_FS("SCHEMA_MISMATCH");
 
 ///====================== Runtime Error Codes ======================:
 
 /// An error raised when the current state of a component is invalid.
-inline constexpr auto kInvalidState = "INVALID_STATE"_fs;
+inline constexpr auto kInvalidState = VELOX_FS("INVALID_STATE");
 
 /// An error raised when unreachable code point was executed.
-inline constexpr auto kUnreachableCode = "UNREACHABLE_CODE"_fs;
+inline constexpr auto kUnreachableCode = VELOX_FS("UNREACHABLE_CODE");
 
 /// An error raised when a requested operation is not yet supported.
-inline constexpr auto kNotImplemented = "NOT_IMPLEMENTED"_fs;
+inline constexpr auto kNotImplemented = VELOX_FS("NOT_IMPLEMENTED");
 
 /// An error raised when memory pool exceeds limits.
-inline constexpr auto kMemCapExceeded = "MEM_CAP_EXCEEDED"_fs;
+inline constexpr auto kMemCapExceeded = VELOX_FS("MEM_CAP_EXCEEDED");
 
 /// An error raised when memory request failed due to arbitration failures. This
 /// is normally caused by insufficient global memory resource.
-inline constexpr auto kMemArbitrationFailure = "MEM_ARBITRATION_FAILURE"_fs;
+inline constexpr auto kMemArbitrationFailure = VELOX_FS("MEM_ARBITRATION_FAILURE");
 
 /// An error raised when memory pool is aborted.
-inline constexpr auto kMemAborted = "MEM_ABORTED"_fs;
+inline constexpr auto kMemAborted = VELOX_FS("MEM_ABORTED");
 
 /// An error raised when memory arbitration times out.
-inline constexpr auto kMemArbitrationTimeout = "MEM_ARBITRATION_TIMEOUT"_fs;
+inline constexpr auto kMemArbitrationTimeout = VELOX_FS("MEM_ARBITRATION_TIMEOUT");
 
 /// Error caused by memory allocation failure (inclusive of allocator memory cap
 /// exceeded).
-inline constexpr auto kMemAllocError = "MEM_ALLOC_ERROR"_fs;
+inline constexpr auto kMemAllocError = VELOX_FS("MEM_ALLOC_ERROR");
 
 /// Error caused by failing to allocate cache buffer space for IO.
-inline constexpr auto kNoCacheSpace = "NO_CACHE_SPACE"_fs;
+inline constexpr auto kNoCacheSpace = VELOX_FS("NO_CACHE_SPACE");
 
 /// An error raised when spill bytes exceeds limits.
-inline constexpr auto kSpillLimitExceeded = "SPILL_LIMIT_EXCEEDED"_fs;
+inline constexpr auto kSpillLimitExceeded = VELOX_FS("SPILL_LIMIT_EXCEEDED");
 
 /// An error raised to indicate any general failure happened during spilling.
-inline constexpr auto kGenericSpillFailure = "GENERIC_SPILL_FAILURE"_fs;
+inline constexpr auto kGenericSpillFailure = VELOX_FS("GENERIC_SPILL_FAILURE");
 
 /// An error raised when trace bytes exceeds limits.
-inline constexpr auto kTraceLimitExceeded = "TRACE_LIMIT_EXCEEDED"_fs;
+inline constexpr auto kTraceLimitExceeded = VELOX_FS("TRACE_LIMIT_EXCEEDED");
 
 /// Errors indicating file read corruptions.
-inline constexpr auto kFileCorruption = "FILE_CORRUPTION"_fs;
+inline constexpr auto kFileCorruption = VELOX_FS("FILE_CORRUPTION");
 
 /// Errors indicating file not found.
-inline constexpr auto kFileNotFound = "FILE_NOT_FOUND"_fs;
+inline constexpr auto kFileNotFound = VELOX_FS("FILE_NOT_FOUND");
 
 /// We do not know how to classify it yet.
-inline constexpr auto kUnknown = "UNKNOWN"_fs;
+inline constexpr auto kUnknown = VELOX_FS("UNKNOWN");
 
 /// VeloxRuntimeErrors due to unsupported input values such as unicode input to
 /// cast-varchar-to-integer. This kind of errors is allowed in expression
 /// fuzzer.
 inline constexpr auto kUnsupportedInputUncatchable =
-    "UNSUPPORTED_INPUT_UNCATCHABLE"_fs;
+    VELOX_FS("UNSUPPORTED_INPUT_UNCATCHABLE");
 } // namespace error_code
 
 class VeloxException : public std::exception {

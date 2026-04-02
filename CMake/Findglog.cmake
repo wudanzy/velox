@@ -43,4 +43,11 @@ if(NOT TARGET glog::glog)
     glog::glog
     PROPERTIES IMPORTED_LINK_INTERFACE_LANGUAGES "C" IMPORTED_LOCATION "${GLOG_LIBRARIES}"
   )
+  # vcpkg glog 0.7+ requires GLOG_USE_GLOG_EXPORT to be defined
+  if(WIN32)
+    set_target_properties(
+      glog::glog
+      PROPERTIES INTERFACE_COMPILE_DEFINITIONS "GLOG_USE_GLOG_EXPORT;GLOG_NO_ABBREVIATED_SEVERITIES"
+    )
+  endif()
 endif()

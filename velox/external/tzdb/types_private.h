@@ -19,6 +19,14 @@
 
 #include "velox/external/date/date.h"
 
+// Windows SAL annotations define __in as a macro, which clashes with
+// the __in member name used in the original libc++ code.
+#ifdef _WIN32
+#ifdef __in
+#undef __in
+#endif
+#endif
+
 // TODO TZDB
 // The helper classes in this header have no constructor but are loaded with
 // dedicated parse functions. In the original design this header was public and
@@ -32,12 +40,13 @@ namespace facebook::velox::tzdb {
 // Sun>=8   first Sunday on or after the eighth
 // Sun<=25  last Sunday on or before the 25th
 struct __constrained_weekday {
-  [[nodiscard]] date::year_month_day operator()(
-      date::year __year,
-      date::month __month) const {
-    auto __result = static_cast<date::sys_days>(
-        date::year_month_day{__year, __month, __day});
-    date::weekday __wd{static_cast<date::sys_days>(__result)};
+  [[nodiscard]] facebook::velox::date::year_month_day operator()(
+      facebook::velox::date::year __year,
+      facebook::velox::date::month __month) const {
+    auto __result = static_cast<facebook::velox::date::sys_days>(
+        facebook::velox::date::year_month_day{__year, __month, __day});
+    facebook::velox::date::weekday __wd{
+        static_cast<facebook::velox::date::sys_days>(__result)};
 
     if (__comparison == __le)
       __result -= __wd - __weekday;
@@ -47,9 +56,9 @@ struct __constrained_weekday {
     return __result;
   }
 
-  date::weekday __weekday;
+  facebook::velox::date::weekday __weekday;
   enum __comparison_t { __le, __ge } __comparison;
-  date::day __day;
+  facebook::velox::date::day __day;
 };
 
 // The on field has a few alternative presentations
@@ -58,7 +67,10 @@ struct __constrained_weekday {
 //  lastMon  the last Monday in the month
 //  Sun>=8   first Sunday on or after the eighth
 //  Sun<=25  last Sunday on or before the 25th
-using __on = std::variant<date::day, date::weekday_last, __constrained_weekday>;
+using __on = std::variant<
+    facebook::velox::date::day,
+    facebook::velox::date::weekday_last,
+    __constrained_weekday>;
 
 enum class __clock { __local, __standard, __universal };
 
@@ -75,9 +87,9 @@ struct __save {
 
 // The names of the fields match the fields of a Rule.
 struct __rule {
-  date::year __from;
-  date::year __to;
-  date::month __in;
+  facebook::velox::date::year __from;
+  facebook::velox::date::year __to;
+  facebook::velox::date::month __in;
   facebook::velox::tzdb::__on __on;
   facebook::velox::tzdb::__at __at;
   facebook::velox::tzdb::__save __save;
@@ -114,9 +126,9 @@ struct __continuation {
   // TODO TZDB the until field can contain more than just a year.
   // Parts of the UNTIL, the optional parts are default initialized
   //    optional<year> __until_;
-  date::year __year = date::year::min();
-  date::month __in{date::January};
-  facebook::velox::tzdb::__on __on{date::day{1}};
+  facebook::velox::date::year __year = facebook::velox::date::year::min();
+  facebook::velox::date::month __in{facebook::velox::date::January};
+  facebook::velox::tzdb::__on __on{facebook::velox::date::day{1}};
   facebook::velox::tzdb::__at __at{
       std::chrono::seconds{0},
       facebook::velox::tzdb::__clock::__local};

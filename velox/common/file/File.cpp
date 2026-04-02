@@ -362,7 +362,7 @@ LocalWriteFile::LocalWriteFile(
   const auto dir = fs::path(path_).parent_path();
   if (shouldCreateParentDirectories && !fs::exists(dir)) {
     VELOX_CHECK(
-        common::generateFileDirectory(dir.c_str()),
+        common::generateFileDirectory(dir.string().c_str()),
         "Failed to generate file directory");
   }
 

@@ -62,4 +62,66 @@ class HugeInt {
 
 namespace std {
 string to_string(__int128_t x);
+
+#ifdef _WIN32
+// MSVC's STL doesn't recognize __int128_t as an integral type.
+// Provide the specializations that standard headers normally supply.
+
+template <>
+struct hash<__int128_t> {
+  size_t operator()(__int128_t v) const noexcept {
+    auto lo = static_cast<uint64_t>(v);
+    auto hi = static_cast<uint64_t>(static_cast<__uint128_t>(v) >> 64);
+    return hash<uint64_t>{}(lo) ^ (hash<uint64_t>{}(hi) * 0x9e3779b97f4a7c15ULL);
+  }
+};
+
+template <>
+struct hash<__uint128_t> {
+  size_t operator()(__uint128_t v) const noexcept {
+    auto lo = static_cast<uint64_t>(v);
+    auto hi = static_cast<uint64_t>(v >> 64);
+    return hash<uint64_t>{}(lo) ^ (hash<uint64_t>{}(hi) * 0x9e3779b97f4a7c15ULL);
+  }
+};
+
+template <>
+struct make_unsigned<__int128_t> {
+  using type = __uint128_t;
+};
+
+template <>
+struct make_unsigned<__uint128_t> {
+  using type = __uint128_t;
+};
+
+template <>
+struct make_signed<__int128_t> {
+  using type = __int128_t;
+};
+
+template <>
+struct make_signed<__uint128_t> {
+  using type = __int128_t;
+};
+
+template <>
+struct is_integral<__int128_t> : true_type {};
+
+template <>
+struct is_integral<__uint128_t> : true_type {};
+
+template <>
+struct is_signed<__int128_t> : true_type {};
+
+template <>
+struct is_signed<__uint128_t> : false_type {};
+
+template <>
+struct is_unsigned<__int128_t> : false_type {};
+
+template <>
+struct is_unsigned<__uint128_t> : true_type {};
+#endif
+
 } // namespace std

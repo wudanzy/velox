@@ -122,7 +122,7 @@ pid_t getProcessId() {
  */
 pthread_t getThreadId() {
 #ifdef _WIN32
-  return static_cast<pthread_t>(GetCurrentThreadId());
+  return pthread_self();
 #else
   return pthread_self();
 #endif

@@ -362,6 +362,19 @@ DECLARE_CHECK_FAIL_TEMPLATES(::facebook::velox::VeloxRuntimeError)
       expr2,                                    \
       ##__VA_ARGS__)
 
+// On MSVC-compatible compilers (including Clang targeting MSVC), the
+// preprocessor still macro-expands both branches of `if constexpr`, causing
+// _VELOX_CHECK_OP_WITH_USER_FMT_HELPER to be invoked with too few arguments
+// when __VA_ARGS__ is empty. Work around this by always using the format path
+// with a default empty format string.
+#ifdef _WIN32
+#define _VELOX_CHECK_OP_HELPER(implmacro, expr1, expr2, op, ...) \
+  do {                                                           \
+    _VELOX_CHECK_OP_WITH_USER_FMT_HELPER(                        \
+        implmacro, expr1, expr2, op,                             \
+        "" __VA_OPT__(, ) __VA_ARGS__);                          \
+  } while (0)
+#else
 #define _VELOX_CHECK_OP_HELPER(implmacro, expr1, expr2, op, ...) \
   do {                                                           \
     if constexpr (FOLLY_PP_DETAIL_NARGS(__VA_ARGS__) > 0) {      \
@@ -376,6 +389,7 @@ DECLARE_CHECK_FAIL_TEMPLATES(::facebook::velox::VeloxRuntimeError)
           expr2);                                                \
     }                                                            \
   } while (0)
+#endif
 
 #define _VELOX_CHECK_OP(expr1, expr2, op, ...) \
   _VELOX_CHECK_OP_HELPER(_VELOX_CHECK_IMPL, expr1, expr2, op, ##__VA_ARGS__)

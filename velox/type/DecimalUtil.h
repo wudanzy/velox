@@ -26,6 +26,58 @@
 #include "velox/common/base/Status.h"
 #include "velox/type/Type.h"
 
+#ifdef _WIN32
+// MSVC STL's std::to_chars does not support __int128_t / __uint128_t.
+// Provide a fallback that converts via std::to_string (which velox defines).
+namespace velox_detail {
+inline std::to_chars_result
+to_chars_int128(char* first, char* last, __uint128_t value) {
+  // Fast path: fits in uint64_t.
+  if (value <= UINT64_MAX) {
+    return std::to_chars(first, last, static_cast<uint64_t>(value));
+  }
+  auto s = std::to_string(static_cast<__int128_t>(value));
+  if (static_cast<std::ptrdiff_t>(s.size()) > last - first) {
+    return {last, std::errc::value_too_large};
+  }
+  std::memcpy(first, s.data(), s.size());
+  return {first + s.size(), std::errc{}};
+}
+inline std::to_chars_result
+to_chars_int128(char* first, char* last, __int128_t value) {
+  if (value < 0) {
+    if (first == last) {
+      return {last, std::errc::value_too_large};
+    }
+    *first++ = '-';
+    // Use unsigned to handle INT128_MIN correctly.
+    auto uval = static_cast<__uint128_t>(-(value + 1)) + 1;
+    return to_chars_int128(first, last, uval);
+  }
+  return to_chars_int128(first, last, static_cast<__uint128_t>(value));
+}
+} // namespace velox_detail
+
+// Portable to_chars for 128-bit types.
+namespace velox_charconv {
+template <typename T>
+inline std::to_chars_result
+to_chars(char* first, char* last, T value) {
+  if constexpr (
+      std::is_same_v<std::remove_cv_t<T>, __int128_t> ||
+      std::is_same_v<std::remove_cv_t<T>, __uint128_t>) {
+    return velox_detail::to_chars_int128(first, last, value);
+  } else {
+    return std::to_chars(first, last, value);
+  }
+}
+} // namespace velox_charconv
+#else
+namespace velox_charconv {
+using std::to_chars;
+} // namespace velox_charconv
+#endif
+
 namespace facebook::velox {
 
 /// A static class that holds helper functions for DECIMAL type.
@@ -357,7 +409,7 @@ class DecimalUtil {
       if (isScientific && scale > kMinScientificNotationScale) {
         *writePosition++ = 'E';
         auto exp =
-            std::to_chars(writePosition, startPosition + maxSize, -scale);
+            velox_charconv::to_chars(writePosition, startPosition + maxSize, -scale);
         VELOX_DCHECK_EQ(
             exp.ec,
             std::errc(),
@@ -384,7 +436,7 @@ class DecimalUtil {
           // This is consistent with Spark's behavior.
           const auto digits = countDigits(unscaledValue);
           auto coefficientBuf = std::vector<char>(digits);
-          const auto coefficient = std::to_chars(
+          const auto coefficient = velox_charconv::to_chars(
               coefficientBuf.data(),
               coefficientBuf.data() + digits,
               unscaledValue);
@@ -402,7 +454,7 @@ class DecimalUtil {
           }
           *writePosition++ = 'E';
           const auto adjusted = digits - 1 - scale;
-          auto exp = std::to_chars(
+          auto exp = velox_charconv::to_chars(
               writePosition, writePosition + maxSize - digits - 2, adjusted);
           VELOX_DCHECK_EQ(
               exp.ec,
@@ -413,7 +465,7 @@ class DecimalUtil {
           return writePosition - startPosition;
         }
       }
-      auto [position, errorCode] = std::to_chars(
+      auto [position, errorCode] = velox_charconv::to_chars(
           writePosition,
           writePosition + maxSize,
           unscaledValue / DecimalUtil::kPowersOfTen[scale]);
@@ -433,7 +485,7 @@ class DecimalUtil {
         writePosition += numLeadingZeros;
         // Append remaining fraction digits.
         auto result =
-            std::to_chars(writePosition, writePosition + maxSize, fraction);
+            velox_charconv::to_chars(writePosition, writePosition + maxSize, fraction);
         VELOX_DCHECK_EQ(
             result.ec,
             std::errc(),

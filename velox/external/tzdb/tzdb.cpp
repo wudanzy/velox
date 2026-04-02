@@ -9,7 +9,12 @@
 // For information see https://libcxx.llvm.org/DesignDocs/TimeZone.html
 
 #include <sys/stat.h>
+#ifndef _WIN32
 #include <unistd.h>
+#else
+#include <io.h>
+#include <process.h>
+#endif
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -20,6 +25,19 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#ifdef _WIN32
+// MSVC STL doesn't have __throw_runtime_error; it's a libstdc++/libc++ internal.
+namespace std {
+[[noreturn]] inline void __throw_runtime_error(const char* msg) {
+  throw runtime_error(msg);
+}
+} // namespace std
+// S_ISDIR is POSIX; MSVC uses _S_IFDIR.
+#ifndef S_ISDIR
+#define S_ISDIR(m) (((m) & _S_IFDIR) != 0)
+#endif
+#endif
 
 #include "velox/external/date/date.h"
 #include "velox/external/tzdb/time_zone_private.h"

@@ -27,7 +27,13 @@
 #ifndef PORTING_H
 #define PORTING_H
 
+// Clang on Windows defines _WIN32 but not WIN32. Normalize.
+#if defined(_WIN32) && !defined(WIN32)
+#define WIN32
+#endif
+
 #include <string.h>
+#include <stdint.h>
 // #ifdef USE_STRING_H
 // #include <string.h>
 // #else
@@ -48,9 +54,6 @@
 
 #ifndef WIN32
 #include <sys/types.h>
-#else
-#define int32_t __int32
-#define int64_t __int64
 #endif
 
 #ifdef WIN32
@@ -73,10 +76,9 @@ char* strdup(const char*);
 #endif
 
 #ifdef WIN32
-#include <io.h> // @manual
-#include <winbase.h> // @manual
+#include <winsock2.h> // @manual - must precede windows.h
 #include <windows.h> // @manual
-#include <winsock2.h> // @manual
+#include <io.h> // @manual
 #define random rand
 #define strncasecmp _strnicmp
 #define strcasecmp _stricmp

@@ -20,6 +20,11 @@
 #include <folly/container/F14Set.h>
 #include <folly/dynamic.h>
 
+// Windows wingdi.h defines OPAQUE as 2 — conflicts with TypeKind::OPAQUE.
+#ifdef OPAQUE
+#undef OPAQUE
+#endif
+
 #include <cstdint>
 #include <cstring>
 #include <ctime>

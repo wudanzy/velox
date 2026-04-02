@@ -18,6 +18,11 @@
 
 #include <fmt/format.h>
 #include <glog/logging.h>
+#ifdef _WIN32
+#include <direct.h> // _mkdir
+#include <io.h> // _open, _close, _mktemp_s
+#include <fcntl.h> // _O_CREAT, _O_EXCL
+#endif
 
 namespace facebook::velox::common {
 
@@ -38,10 +43,22 @@ std::optional<std::string> generateTempFilePath(
     const char* basePath,
     const char* prefix) {
   auto path = fmt::format("{}/velox_{}_XXXXXX", basePath, prefix);
+#ifdef _WIN32
+  if (_mktemp_s(path.data(), path.size() + 1) != 0) {
+    return std::nullopt;
+  }
+  auto fd = _open(
+      path.c_str(), _O_CREAT | _O_EXCL | _O_WRONLY, _S_IREAD | _S_IWRITE);
+  if (fd == -1) {
+    return std::nullopt;
+  }
+  _close(fd);
+#else
   auto fd = mkstemp(path.data());
   if (fd == -1) {
     return std::nullopt;
   }
+#endif
   return path;
 }
 
@@ -49,10 +66,19 @@ std::optional<std::string> generateTempFolderPath(
     const char* basePath,
     const char* prefix) {
   auto path = fmt::format("{}/velox_{}_XXXXXX", basePath, prefix);
+#ifdef _WIN32
+  if (_mktemp_s(path.data(), path.size() + 1) != 0) {
+    return std::nullopt;
+  }
+  if (_mkdir(path.c_str()) != 0) {
+    return std::nullopt;
+  }
+#else
   auto createdPath = mkdtemp(path.data());
   if (createdPath == nullptr) {
     return std::nullopt;
   }
+#endif
   return path;
 }
 

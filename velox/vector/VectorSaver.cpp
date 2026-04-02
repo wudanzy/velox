@@ -15,6 +15,10 @@
  */
 #include "velox/vector/VectorSaver.h"
 #include <fstream>
+#ifdef _WIN32
+#include <direct.h>
+#include <io.h>
+#endif
 #include "velox/vector/ComplexVector.h"
 #include "velox/vector/FlatVector.h"
 #include "velox/vector/LazyVector.h"
@@ -800,10 +804,19 @@ std::optional<std::string> generateFolderPath(
     const char* basePath,
     const char* prefix) {
   auto path = fmt::format("{}/velox_{}_XXXXXX", basePath, prefix);
+#ifdef _WIN32
+  if (_mktemp_s(path.data(), path.size() + 1) != 0) {
+    return std::nullopt;
+  }
+  if (_mkdir(path.c_str()) != 0) {
+    return std::nullopt;
+  }
+#else
   auto createdPath = mkdtemp(path.data());
   if (createdPath == nullptr) {
     return std::nullopt;
   }
+#endif
   return path;
 }
 

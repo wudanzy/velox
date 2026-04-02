@@ -1,3 +1,4 @@
+%option nounistd
 %{
 #include "velox/expression/type_calculation/TypeCalculation.yy.h"  // @manual
 #include "velox/expression/type_calculation/Scanner.h"

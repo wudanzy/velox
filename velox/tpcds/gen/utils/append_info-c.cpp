@@ -22,6 +22,10 @@
 #include "velox/tpcds/gen/dsdgen/include/date.h"
 #include "velox/tpcds/gen/dsdgen/include/nulls.h"
 #include "velox/tpcds/gen/dsdgen/include/porting.h"
+// porting.h defines macros like `access` that clash with folly::access.
+#ifdef _WIN32
+#undef access
+#endif
 #include "velox/vector/FlatVector.h"
 
 using namespace facebook::velox;

@@ -18,8 +18,8 @@
 
 #ifdef _WIN32
 #include <cstdint>
+#include <folly/portability/PThread.h>
 using pid_t = int;
-using pthread_t = uint64_t;
 #else
 #include <pthread.h>
 #include <sys/types.h>

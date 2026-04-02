@@ -27,6 +27,10 @@
 #include <algorithm>
 #include <fstream>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 #include <fmt/format.h>
 #include <folly/Indestructible.h>
 #include <folly/String.h>
@@ -134,7 +138,11 @@ std::string StackTrace::log(
   msg += "Host: " + getHostName();
   msg += "\nProcessID: " + pid;
   msg += "\nThreadID: " +
+#ifdef _WIN32
+      folly::to<std::string>(static_cast<uintptr_t>(GetCurrentThreadId()));
+#else
       folly::to<std::string>(reinterpret_cast<uintptr_t>(getThreadId()));
+#endif
   msg += "\nName: " + getAppName();
   msg += "\nType: ";
   if (errorType) {

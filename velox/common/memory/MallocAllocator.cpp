@@ -15,7 +15,9 @@
  */
 
 #include "velox/common/memory/MallocAllocator.h"
+#include <cstring>
 #include <folly/system/HardwareConcurrency.h>
+#include "velox/common/memory/AlignedAlloc.h"
 #include "velox/common/memory/Memory.h"
 
 #include <velox/common/memory/MmapCompat.h>
@@ -238,7 +240,7 @@ void* MallocAllocator::dispatchAllocateContiguous(size_t maxBytes) {
     return nullptr;
   }
   if (mallocContiguousEnabled_) {
-    return ::aligned_alloc(AllocationTraits::kPageSize, maxBytes);
+    return memory::alignedAlloc(AllocationTraits::kPageSize, maxBytes);
   }
   // TODO: add handling of MAP_FAILED.
   return ::mmap(
@@ -252,7 +254,7 @@ void* MallocAllocator::dispatchAllocateContiguous(size_t maxBytes) {
 
 void MallocAllocator::dispatchFreeContiguous(ContiguousAllocation& allocation) {
   if (mallocContiguousEnabled_) {
-    ::free(allocation.data());
+    memory::alignedFree(allocation.data());
   } else {
     useHugePages(allocation, false);
     if (::munmap(allocation.data(), allocation.maxSize()) < 0) {
@@ -307,8 +309,9 @@ void* MallocAllocator::allocateBytesWithoutRetry(
         bytes,
         alignment);
   }
-  void* result = (alignment > kMinAlignment) ? ::aligned_alloc(alignment, bytes)
-                                             : ::malloc(bytes);
+  void* result = (alignment > kMinAlignment)
+      ? memory::alignedAlloc(alignment, bytes)
+      : memory::alignedAlloc(kMinAlignment, bytes);
   if (FOLLY_UNLIKELY(result == nullptr)) {
     VELOX_MEM_LOG(ERROR) << "Failed to allocateBytes " << succinctBytes(bytes)
                          << " with " << alignment << " alignment";
@@ -327,7 +330,10 @@ void* MallocAllocator::allocateZeroFilledWithoutRetry(uint64_t bytes) {
     setAllocatorFailureMessage(errorMsg);
     return nullptr;
   }
-  void* result = std::calloc(1, bytes);
+  void* result = memory::alignedAlloc(kMinAlignment, bytes);
+  if (result != nullptr) {
+    std::memset(result, 0, bytes);
+  }
   if (FOLLY_UNLIKELY(result == nullptr)) {
     VELOX_MEM_LOG(ERROR) << "Failed to allocateZeroFilled "
                          << succinctBytes(bytes);
@@ -336,7 +342,7 @@ void* MallocAllocator::allocateZeroFilledWithoutRetry(uint64_t bytes) {
 }
 
 void MallocAllocator::freeBytes(void* p, uint64_t bytes) noexcept {
-  ::free(p); // NOLINT
+  memory::alignedFree(p); // NOLINT
   decrementUsage(bytes);
 }
 

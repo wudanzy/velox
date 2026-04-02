@@ -35,6 +35,16 @@
 #include <algorithm>
 #include <map>
 #include <optional>
+#include <stdexcept>
+
+#ifdef _WIN32
+// MSVC STL doesn't have __throw_runtime_error; it's a libstdc++/libc++ internal.
+namespace std {
+[[noreturn]] inline void __throw_runtime_error(const char* msg) {
+  throw runtime_error(msg);
+}
+} // namespace std
+#endif
 
 #include "velox/external/date/date.h"
 #include "velox/external/date/tz.h"

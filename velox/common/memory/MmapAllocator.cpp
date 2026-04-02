@@ -21,6 +21,7 @@
 #include "velox/common/base/Counters.h"
 #include "velox/common/base/Portability.h"
 #include "velox/common/base/StatsReporter.h"
+#include "velox/common/memory/AlignedAlloc.h"
 #include "velox/common/memory/Memory.h"
 
 namespace facebook::velox::memory {
@@ -437,8 +438,9 @@ void* MmapAllocator::allocateBytesWithoutRetry(
   alignmentCheck(bytes, alignment);
 
   if (useMalloc(bytes)) {
-    auto* result = alignment > kMinAlignment ? ::aligned_alloc(alignment, bytes)
-                                             : ::malloc(bytes);
+    auto* result = alignment > kMinAlignment
+        ? memory::alignedAlloc(alignment, bytes)
+        : memory::alignedAlloc(kMinAlignment, bytes);
     if (FOLLY_UNLIKELY(result == nullptr)) {
       VELOX_MEM_LOG(ERROR) << "Failed to allocateBytes " << bytes
                            << " bytes with " << alignment << " alignment";
@@ -477,7 +479,7 @@ void* MmapAllocator::allocateBytesWithoutRetry(
 
 void MmapAllocator::freeBytes(void* p, uint64_t bytes) noexcept {
   if (useMalloc(bytes)) {
-    ::free(p); // NOLINT
+    memory::alignedFree(p); // NOLINT
     numMallocBytes_ -= bytes;
     return;
   }

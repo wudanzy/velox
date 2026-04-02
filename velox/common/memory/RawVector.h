@@ -207,7 +207,13 @@ class raw_vector {
       buffer =
           reinterpret_cast<uint8_t*>(pool_->allocate(bytes, simd::kPadding));
     } else {
-      buffer = reinterpret_cast<uint8_t*>(aligned_alloc(simd::kPadding, bytes));
+      buffer = reinterpret_cast<uint8_t*>(
+#ifdef _WIN32
+          _aligned_malloc(bytes, simd::kPadding)
+#else
+          aligned_alloc(simd::kPadding, bytes)
+#endif
+      );
     }
     // Clear the word below the pointer so that we do not get read of
     // uninitialized when reading a partial word that extends below
@@ -229,7 +235,11 @@ class raw_vector {
     if (pool_ != nullptr) {
       pool_->free(buffer, bufferSize(capacity_));
     } else {
+#ifdef _WIN32
+      _aligned_free(buffer);
+#else
       ::free(buffer);
+#endif
     }
     data_ = nullptr;
   }
